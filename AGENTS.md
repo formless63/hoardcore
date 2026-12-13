@@ -4,22 +4,17 @@ Hoardcore is an MIT-licensed, self-hosted application for collecting inventory/c
 
 Read `.agents/PLAN.md` before substantial architectural work.
 
-## Task tracking
+## Commands
 
-Once Beads is initialized, Beads is the canonical task/backlog system. Do not create parallel Markdown TODO lists or turn `.agents/PLAN.md` into a task tracker. PLAN.md records direction, boundaries, and sequencing only.
+`pnpm dev` · `pnpm test` (vitest; `test:integration` for the sources integration test) · `pnpm typecheck` · `pnpm build` (vite build + `tsc6 --noEmit`) · `pnpm check` (test + build) · `pnpm db:generate` / `db:migrate` / `db:check`. Docker: `pnpm docker:build`, `pnpm docker:smoke`. Deployment: `docs/deployment.md`.
 
-## Dependency and version policy
+## Tracking and versions
 
-Prefer the newest viable stable release throughout the stack.
-
-- Use current stable package releases by default; do not choose old versions merely because an older starter or example uses them.
-- Prefer the current Node.js LTS major for production and CI over the newer non-LTS Current line.
-- Prefer the current stable PostgreSQL major; do not adopt PostgreSQL beta/RC releases for production.
-- Avoid alpha, beta, RC, canary, nightly, and insider packages unless a chosen framework currently requires that release line or there is a documented project reason.
-- Keep tightly related packages on versions known to work together. For TanStack Start/Router integrations, check the current upstream TanStack examples and version-matched Intent skills before forcing a newer incompatible package.
-- TypeScript is compatibility-sensitive. Follow the current TanStack Start-supported compiler path rather than automatically jumping compiler majors.
-- Keep package-manager and GitHub Actions tooling current as well as application dependencies.
-- Run the production build and typecheck after dependency updates before considering them complete.
+- Beads (`.beads/`) is the task/backlog system until the project moves to a different tracker. Do not create parallel Markdown TODO lists or turn `.agents/PLAN.md` into a task tracker; PLAN.md records direction, boundaries and sequencing only.
+- Prefer the current Node.js LTS major for production and CI, and the current stable PostgreSQL major (no beta/RC in production).
+- Avoid alpha, beta, RC, canary, nightly and insider packages unless a chosen framework currently requires that line or there is a documented project reason.
+- Keep tightly related packages on versions known to work together. For TanStack Start/Router integrations, check the current upstream TanStack examples and version-matched Intent skills before forcing a newer incompatible package. TypeScript is compatibility-sensitive: follow the TanStack Start-supported compiler path (`tsc6`), not automatic major jumps.
+- Run the production build and typecheck after dependency updates before calling them complete.
 
 ## TanStack Intent
 
