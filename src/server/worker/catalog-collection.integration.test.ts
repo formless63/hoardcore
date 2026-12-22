@@ -47,8 +47,9 @@ describe.skipIf(!testDatabaseUrl)('catalog collection worker safety', () => {
       ] }] }), { headers: { 'content-type': 'application/json' } })
       : new Response('<div class="product-item" id="product-1"><form class="variants"><input name="id" value="10"></form><div class="product-bottom"><div class="product-inventory"><span>7 In stock</span></div></div></div>',
         { headers: { 'content-type': 'text/html' } }))
+    const sleep = vi.fn(async (_milliseconds: number) => {})
     await runCatalogCollection({ sourceId, runId: run.id }, { logger: { info: vi.fn() } }, {
-      collectionEnabled: true, accessPolicy: async () => true, http,
+      collectionEnabled: true, accessPolicy: async () => true, http, sleep,
     })
     const current = await getDatabase().select({ stock: sourceListingCurrent.stockQuantity }).from(sourceListingCurrent)
       .innerJoin(sourceListings, eq(sourceListings.id, sourceListingCurrent.listingId)).where(eq(sourceListings.sourceId, source.id))
@@ -63,6 +64,8 @@ describe.skipIf(!testDatabaseUrl)('catalog collection worker safety', () => {
     })
     expect(recorded).toMatchObject({ status: 'succeeded', requestCount: '2' })
     expect(http).toHaveBeenCalledTimes(2)
+    // The stock-card request is paced by the run and by the source origin.
+    expect(sleep.mock.calls).toEqual([[10_000], [expect.any(Number)]])
   })
 
   it('persists a resumed checkpoint as one snapshot without repeating page one', async () => {
@@ -80,12 +83,14 @@ describe.skipIf(!testDatabaseUrl)('catalog collection worker safety', () => {
       nextPage: 2, evidencePages: [firstPage], observedAt: new Date('2026-09-17T00:00:00Z'),
     }).returning({ id: collectionRuns.id })
     const http = vi.fn().mockResolvedValue({ status: 200, headers: {}, json: async () => ({ products: [] }) })
+    const sleep = vi.fn(async (_milliseconds: number) => {})
     await runCatalogCollection({ sourceId, runId: run.id }, { logger: { info: vi.fn() } }, {
-      collectionEnabled: true, accessPolicy: async () => true, http,
+      collectionEnabled: true, accessPolicy: async () => true, http, sleep,
     })
     const [recorded] = await getDatabase().select().from(collectionRuns).where(eq(collectionRuns.id, run.id))
     expect(recorded).toMatchObject({ status: 'succeeded', requestCount: '2', pageCount: 2, productCount: 250 })
     expect(http).toHaveBeenCalledOnce()
+    expect(sleep.mock.calls).toEqual([[10_000]])
     expect(http.mock.calls[0]?.[0]).toContain('page=2')
   })
 

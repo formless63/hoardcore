@@ -54,6 +54,7 @@ export interface CatalogCollectionTaskDependencies {
   request?: ShopifyPinnedRequest
   collectionEnabled?: boolean
   mediaEnabled?: boolean
+  sleep?: (milliseconds: number) => Promise<void>
 }
 
 class CollectionPagePause extends Error {
@@ -156,7 +157,7 @@ export async function runCatalogCollection(
     await log(`Header overrides: ${Object.keys(requestHeaders).join(', ') || 'none; transport/module defaults'}.`)
     const http = withSourceResponseSafety(db, source, withSourceRequestHeaders(dependencies.http ?? (routing?.transport === 'browser'
       ? createBrowserSourceHttpClient(proxy, dependencies.resolver, requestHeaders)
-      : createSecureShopifyHttpClient({ resolver: dependencies.resolver, request: dependencies.request, proxy })), requestHeaders))
+      : createSecureShopifyHttpClient({ resolver: dependencies.resolver, request: dependencies.request, proxy })), requestHeaders), dependencies.sleep)
     const accessPolicy = dependencies.accessPolicy ?? (persistedPolicy.robotsPolicy === 'operator_approved'
       ? async () => true
       : createRobotsAccessPolicy(run, http, policy.userAgent, async (requestCount, status, failureCode) => {
@@ -182,6 +183,7 @@ export async function runCatalogCollection(
       http,
       accessPolicy,
       run,
+      sleep: dependencies.sleep,
       observedAt: observedAt.toISOString(),
       checkpoint: { pages: runRecord.evidencePages, firstPageCache: { etag: runRecord.etag ?? undefined, lastModified: runRecord.lastModified ?? undefined } },
       onPageCheckpoint: async (checkpoint) => {
@@ -226,6 +228,7 @@ export async function runCatalogCollection(
         const stock = await collectShopifyStockSupplement({
           catalogUrl, records, pageCount: result.pageCount, checkpointPages,
           http, run, accessPolicy, userAgent: policy.userAgent, minimumDelayMs: policy.minimumDelayMs,
+          sleep: dependencies.sleep,
           onEvent: async (event) => {
             if (event.type === 'request_started') {
               await db.update(collectionRuns).set({ minimumAllowedAt: new Date(Date.now() + policy.minimumDelayMs) }).where(eq(collectionRuns.id, payload.runId))
