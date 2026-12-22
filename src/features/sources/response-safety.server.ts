@@ -73,7 +73,8 @@ async function queueSafetyNotifications(db: Database, sourceId: string, eventId:
 interface SafetyResponse { status: number; headers: Headers | Readonly<Record<string, string | undefined>>; body?: ReadableStream<Uint8Array> | null }
 
 /** Wrap every source HTTP acquisition, including preflights and supplements. */
-export function withSourceResponseSafety<I, R extends SafetyResponse>(db: Database, source: typeof catalogSources.$inferSelect, request: (url: string, init: I) => Promise<R>) {
+export function withSourceResponseSafety<I, R extends SafetyResponse>(db: Database, source: typeof catalogSources.$inferSelect, request: (url: string, init: I) => Promise<R>,
+  sleep: (milliseconds: number) => Promise<void> = (milliseconds) => new Promise(resolve => setTimeout(resolve, milliseconds))) {
   const registeredOrigin = sourceOrigin(source)
   return async (url: string, init: I): Promise<R> => {
     const [currentSource] = await db.select({ enabled: catalogSources.collectionEnabled }).from(catalogSources).where(eq(catalogSources.id, source.id))
@@ -94,7 +95,7 @@ export function withSourceResponseSafety<I, R extends SafetyResponse>(db: Databa
         throw new SourceSafetyStop('Request deadline expired while waiting for pacing; no source request was sent')
       }
       const waitMs = Math.max(0, (state?.nextRequestAt?.getTime() ?? 0) - Date.now())
-      if (waitMs > 0) await new Promise(resolve => setTimeout(resolve, waitMs))
+      if (waitMs > 0) await sleep(waitMs)
       // A cooldown on the registered origin may have changed during the wait.
       await assertSourceOriginAvailable(store, registeredOrigin)
       if (typeof init === 'object' && init !== null && 'signal' in init && init.signal instanceof AbortSignal && init.signal.aborted) {
